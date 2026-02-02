@@ -1,0 +1,12 @@
+# API Configuration File
+# Add your APIs in the format below
+
+apis:
+  - name: petstore
+    description: Petstore API (Example)
+    url: https://petstore.swagger.io/v2/swagger.json
+
+  # Add more APIs as needed:
+  # - name: my-api
+  #   description: My API Description
+  #   url: https://my-api.example.com/v3/api-docs

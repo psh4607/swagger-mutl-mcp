@@ -1,241 +1,242 @@
-# Swagger MCP
+# Swagger MCP (Multi-API Edition)
 
-An MCP server that connects to a Swagger specification and helps an AI to build all the required models to generate a MCP server for that service.
+**[English](./README.en.md)** | 한국어
 
-## Features
+---
 
-- Downloads a Swagger specification and stores it locally for faster reference.
-- Returns a list of all the endpoints and their HTTP Methods and descriptions
-- Returns a list of all the models
-- Returns a model
-- Returns service to connect to the end point
-- Returns MCP function definitions
-- Generates complete MCP tool definitions with full schema information
-- Includes AI-specific instructions in tool descriptions
+AI가 Swagger/OpenAPI 문서를 이해하고 활용할 수 있도록 도와주는 MCP 서버입니다.
 
-## Prerequisites
+> 이 버전은 [Vizioz/Swagger-MCP](https://github.com/Vizioz/Swagger-MCP)를 포크하여 **다중 API 지원** 기능을 추가한 커스텀 버전입니다.
 
-- Node.js (v14 or higher)
-- npm or yarn
+## 주요 기능
 
-## Installation
+- **다중 API 지원**: `apis.yaml` 설정 파일로 여러 API를 단일 MCP 서버에서 관리
+- **API 목록 조회**: `listApis` 도구로 설정된 모든 API 확인
+- **엔드포인트 조회**: 특정 API의 모든 엔드포인트 목록 조회
+- **모델 조회**: 특정 엔드포인트에서 사용하는 모델 정보 조회
+- **TypeScript 코드 생성**: 모델 및 MCP 도구 정의 코드 자동 생성
+- **캐싱**: Swagger 정의를 로컬에 캐싱하여 빠른 조회
 
-1. Clone the repository:
+## 빠른 시작
 
-```
-git clone https://github.com/readingdancer/swagger-mcp.git
-cd swagger-mcp
-```
+### 1. Docker로 실행 (권장)
 
-2. Install dependencies:
+```bash
+# 이미지 빌드
+docker build -t swagger-mcp-multi:latest .
 
-```
-npm install
+# 테스트 실행
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"listApis","arguments":{}}}' | \
+  docker run -i --rm swagger-mcp-multi:latest
 ```
 
-3. Create a `.env` file based on the `.env.example` file:
+### 2. API 설정 파일 생성
 
-```
-cp .env.example .env
-```
+**프로젝트의 `.cursor/` 폴더**에 `apis.yaml` 파일을 생성합니다.
 
-4. Update the `.env` file.
+`apis.yaml.example`을 참고하여 작성하세요:
 
-## Configuration
+```yaml
+# .cursor/apis.yaml
+apis:
+  - name: petstore
+    description: Petstore API (Example)
+    url: https://petstore.swagger.io/v2/swagger.json
 
-Edit the `.env` file to configure the application:
-
-- `PORT`: The port on which the server will run (default: 3000)
-- `NODE_ENV`: The environment (development, production, test)
-- `LOG_LEVEL`: Logging level (info, error, debug)
-
-## Usage
-
-### Building the application
-
-Build the application:
-
-```
-npm run build
+  - name: my-api
+    description: My API Description
+    url: https://my-api.example.com/v3/api-docs
 ```
 
-This will compile the TypeScript code ready to be used as an MCP Server
+> **중요**: `apis.yaml`은 API URL 등 민감한 정보를 포함할 수 있으므로, 프로젝트의 `.gitignore`에 추가하는 것을 권장합니다.
 
-### Running as an MCP Server
+### 3. Cursor MCP 설정
 
-To run as an MCP server for integration with Cursor and other applications:
-
-```
-node build/index.js
-```
-
-You can also provide a Swagger URL via CLI argument:
-
-```
-node build/index.js --swagger-url="https://petstore.swagger.io/v2/swagger.json"
-```
-
-Or using the alternative format:
-
-```
-node build/index.js --swaggerUrl="https://petstore.swagger.io/v2/swagger.json"
-```
-
-**Note**: The CLI `--swagger-url` argument takes priority over the `swaggerFilePath` parameter in tool calls. If both are provided, the CLI argument will be used.
-
-### Using the MCP Inspector
-
-To run the MCP inspector for debugging:
-
-```
-npm run inspector
-```
-
-### Adding to Cursor
-
-To add this MCP server to Cursor:
-
-1. Open Cursor Settings > Features > MCP
-2. Click "+ Add New MCP Server"
-3. Enter a name for the server (e.g., "Swagger MCP")
-4. Select "stdio" as the transport type
-5. Enter the command to run the server:
-   - Basic: `node path/to/swagger-mcp/build/index.js`
-   - With Swagger URL: `node path/to/swagger-mcp/build/index.js --swagger-url="https://your-api-url/swagger.json"`
-6. Click "Add"
-
-The Swagger MCP tools will now be available to the Cursor Agent in Composer.
-
-**Tip**: If you provide the `--swagger-url` CLI argument when configuring the server, you won't need to provide `swaggerFilePath` in tool calls, making the tools easier to use.
-
-### Available Swagger MCP Tools
-
-The following tools are available through the MCP server:
-
-- `getSwaggerDefinition`: Downloads a Swagger definition from a URL
-- `listEndpoints`: Lists all endpoints from the Swagger definition (optional `swaggerFilePath`)
-- `listEndpointModels`: Lists all models used by a specific endpoint (optional `swaggerFilePath`)
-- `generateModelCode`: Generates TypeScript code for a model (optional `swaggerFilePath`)
-- `generateEndpointToolCode`: Generates TypeScript code for an MCP tool definition (optional `swaggerFilePath`)
-
-**Swagger Definition Priority**: The tools determine which Swagger definition to use based on this priority:
-1. CLI `--swagger-url` argument (if provided when starting the server)
-2. `swaggerFilePath` parameter (if provided in the tool call)
-3. Error if neither is available
-
-If you start the server with `--swagger-url`, you can omit the `swaggerFilePath` parameter in tool calls for convenience.
-
-### Available Swagger MCP Prompts
-
-The server also provides MCP prompts that guide AI assistants through common workflows:
-
-- `add-endpoint`: A step-by-step guide for adding a new endpoint using the Swagger MCP tools
-
-To use a prompt, clients can make a `prompts/get` request with the prompt name and optional arguments:
+프로젝트의 `.cursor/mcp.json` 파일에 추가:
 
 ```json
 {
-  "method": "prompts/get",
-  "params": {
-    "name": "add-endpoint",
-    "arguments": {
-      "swaggerUrl": "https://petstore.swagger.io/v2/swagger.json",
-      "endpointPath": "/pets/{id}",
-      "httpMethod": "GET"
+  "mcpServers": {
+    "api-docs": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "-v",
+        "/path/to/your/project/.cursor/apis.yaml:/app/apis.yaml:ro",
+        "swagger-mcp-multi:latest"
+      ]
     }
   }
 }
 ```
 
-The prompt will return a series of messages that guide the AI assistant through the exact process required to add a new endpoint.
+> **중요**: `/path/to/your/project/.cursor/apis.yaml` 경로를 실제 프로젝트 경로로 변경하세요.
 
-## Setting Up Your New Project
+### 4. 추가 API 설정 (선택)
 
-There are two ways to set up the Swagger definition for your project:
+`apis.yaml` 파일에 API를 추가/수정:
 
-### Method 1: Using CLI Argument (Recommended)
+```yaml
+apis:
+  - name: api-1
+    description: API
+    url: https://~~~
 
-Start the MCP server with the `--swagger-url` argument:
+  - name: api-2
+    description: Core API
+    url: https://api.~~~~
 
-```
-node build/index.js --swagger-url="https://your-api-url/swagger.json"
-```
-
-This automatically downloads and caches the Swagger definition. All tools will use this definition, and you won't need to provide `swaggerFilePath` in tool calls.
-
-### Method 2: Using getSwaggerDefinition Tool
-
-Alternatively, you can ask the agent to get the Swagger file using the `getSwaggerDefinition` tool. Make sure you provide the URL for the swagger file, or at least a way to find it. This will download the file and save it locally with a hashed filename. The filename will automatically be added to a `.swagger-mcp` settings file in the root of your current solution.
-
-## Auto generated .swagger-mcp config file
-
-When using the `getSwaggerDefinition` tool (Method 2 above), a `.swagger-mcp` file is automatically created:
-
-```
-SWAGGER_FILEPATH = TheFullPathToTheLocallyStoredSwaggerFile
+  # 새 API 추가
+  - name: new-api
+    description: 새로운 API 설명
+    url: https://new-api.example.com/v3/api-docs
 ```
 
-This configuration file associates your current project with a specific Swagger API. We may use it to store more details in the future.
+## 사용 가능한 도구
 
-Once configured, you can reference the Swagger file path from this config file when calling tools. However, if you use the CLI `--swagger-url` argument (Method 1), this config file is optional as the Swagger definition is automatically loaded.
+### listApis
 
-## Improved MCP Tool Code Generator
+설정된 모든 API 목록을 조회합니다.
 
-The MCP tool code generator has been enhanced to provide more complete and usable tool definitions:
-
-### Key Improvements
-
-1. **Complete Schema Information**: The generator now includes full schema information for all models, including nested objects, directly in the inputSchema.
-
-2. **Better Parameter Naming**: Parameter names are now more semantic and avoid problematic characters like dots (e.g., `taskRequest` instead of `task.Request`).
-
-3. **Semantic Tool Names**: Tool names are now more descriptive and follow consistent naming conventions based on the HTTP method and resource path.
-
-4. **Support for YAML Swagger Files**: The generator now supports both JSON and YAML Swagger definition files.
-
-5. **Improved Documentation**: Generated tool definitions include comprehensive descriptions for all parameters and properties.
-
-6. **No External Dependencies**: The generated code doesn't require importing external model files, making it more self-contained and easier to use.
-
-7. **AI-Specific Instructions**: Tool descriptions now include special instructions for AI agents, helping them understand how to use the tools effectively.
-
-### Example Usage
-
-To generate an MCP tool definition for an endpoint:
-
-```typescript
-import generateEndpointToolCode from './services/generateEndpointToolCode.js';
-
-// If server was started with --swagger-url, swaggerFilePath is optional
-const toolCode = await generateEndpointToolCode({
-  path: '/pets',
-  method: 'POST',
-  swaggerFilePath: './petstore.json', // Optional if --swagger-url was provided
-  singularizeResourceNames: true
-});
-
-console.log(toolCode);
+```
+입력: 없음
+출력: API 이름, 설명, URL 목록
 ```
 
-This will generate a complete MCP tool definition with full schema information for the POST /pets endpoint.
+### listEndpoints
 
-**Note**: If you started the server with `--swagger-url`, you can omit the `swaggerFilePath` parameter:
-```typescript
-const toolCode = await generateEndpointToolCode({
-  path: '/pets',
-  method: 'POST',
-  singularizeResourceNames: true
-});
+특정 API의 모든 엔드포인트를 조회합니다.
+
+```
+입력:
+  - apiName: API 이름 (예: "oi-api")
+출력: 엔드포인트 경로, HTTP 메서드, 설명 목록
 ```
 
-## License
+### listEndpointModels
 
-This project is licensed under the MIT License - see the [LICENSE](./LICENSE) file for details.
+특정 엔드포인트에서 사용하는 모델을 조회합니다.
 
-## MCP Prompts for AI Assistants
+```
+입력:
+  - apiName: API 이름
+  - path: 엔드포인트 경로 (예: "/users")
+  - method: HTTP 메서드 (예: "GET")
+출력: 모델 이름, 스키마 정보
+```
 
-To help AI assistants use the Swagger MCP tools effectively, we've created a collection of prompts that guide them through common tasks. These prompts provide step-by-step instructions for processes like adding new endpoints, using generated models, and more.
+### generateModelCode
 
-Check out the [PROMPTS.md](./PROMPTS.md) file for the full collection of prompts.
+모델의 TypeScript 인터페이스 코드를 생성합니다.
 
-Example use case: When asking an AI assistant to add a new endpoint to your project, you can reference the "Adding a New Endpoint" prompt to ensure the assistant follows the correct process in the right order.
+```
+입력:
+  - apiName: API 이름
+  - modelName: 모델 이름
+출력: TypeScript 인터페이스 코드
+```
+
+### generateEndpointToolCode
+
+엔드포인트를 위한 MCP 도구 정의 코드를 생성합니다.
+
+```
+입력:
+  - apiName: API 이름
+  - path: 엔드포인트 경로
+  - method: HTTP 메서드
+출력: MCP 도구 정의 TypeScript 코드
+```
+
+### version
+
+MCP 서버 버전을 반환합니다.
+
+## 사용 예시
+
+### AI에게 API 정보 요청하기
+
+```
+"OI API의 엔드포인트 목록을 보여줘"
+→ AI가 listApis로 API 확인 후 listEndpoints(apiName: "oi-api") 호출
+
+"dalpha-api의 /users GET 엔드포인트에서 사용하는 모델 알려줘"
+→ AI가 listEndpointModels(apiName: "dalpha-api", path: "/users", method: "GET") 호출
+
+"User 모델의 TypeScript 인터페이스 생성해줘"
+→ AI가 generateModelCode(apiName: "oi-api", modelName: "User") 호출
+```
+
+## 로컬 개발
+
+### 요구사항
+
+- Node.js v20 이상
+- npm 또는 pnpm
+
+### 설치 및 빌드
+
+```bash
+# 의존성 설치
+npm install
+
+# TypeScript 빌드
+npm run build
+
+# 로컬 실행
+node build/index.js
+```
+
+### Docker Compose
+
+```bash
+# 서비스 시작
+docker-compose up -d
+
+# 로그 확인
+docker-compose logs -f
+```
+
+## 파일 구조
+
+```
+swagger-mcp/                    # MCP 서버 (Git 저장소)
+├── apis.yaml.example          # API 설정 예시 파일
+├── Dockerfile
+├── docker-compose.yml
+├── package.json
+├── tsconfig.json
+└── src/
+    ├── index.ts               # MCP 서버 진입점
+    ├── tools/                 # MCP 도구 정의
+    │   ├── listApis.ts        # [신규] API 목록 조회
+    │   ├── listEndpoints.ts
+    │   ├── listEndpointModels.ts
+    │   ├── generateModelCode.ts
+    │   └── generateEndpointToolCode.ts
+    ├── services/              # 비즈니스 로직
+    └── utils/
+        ├── apiConfigLoader.ts # [신규] API 설정 로더
+        ├── swaggerLoader.ts   # Swagger 로더 (다중 API 지원)
+        └── logger.ts
+
+your-project/                   # 사용하는 프로젝트
+└── .cursor/
+    ├── apis.yaml              # API 설정 파일 (여기에 생성!)
+    └── mcp.json               # MCP 서버 설정
+```
+
+## 기존 버전과의 차이점
+
+| 기능      | 기존 버전       | Multi-API Edition  |
+| --------- | --------------- | ------------------ |
+| API 개수  | 1개 (CLI 인자)  | 무제한 (설정 파일) |
+| API 추가  | MCP 서버 재등록 | apis.yaml 수정만   |
+| API 선택  | 불가            | `apiName` 파라미터 |
+| 설정 방식 | CLI 인자        | YAML 설정 파일     |
+
+## 라이선스
+
+MIT License - 원본 프로젝트: [Vizioz/Swagger-MCP](https://github.com/Vizioz/Swagger-MCP)

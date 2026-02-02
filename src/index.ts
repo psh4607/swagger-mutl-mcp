@@ -1,18 +1,18 @@
-import dotenv from 'dotenv';
-import minimist from 'minimist';
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
   CallToolRequestSchema,
-  ListToolsRequestSchema,
+  GetPromptRequestSchema,
   ListPromptsRequestSchema,
-  GetPromptRequestSchema
-} from "@modelcontextprotocol/sdk/types.js";
+  ListToolsRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js';
+import dotenv from 'dotenv';
+import minimist from 'minimist';
 
 // Load environment variables from .env file
 dotenv.config();
 
-import logger from "./utils/logger.js";
+import logger from './utils/logger.js';
 
 // Helper to sanitize log output (removes newlines and control chars)
 function sanitizeForLog(input: string): string {
@@ -31,7 +31,11 @@ if (swaggerUrlFromCLI) {
     new URL(swaggerUrlFromCLI);
     isValidUrl = true;
   } catch (e) {
-    logger.warn(`Invalid swagger-url provided via CLI: ${sanitizeForLog(swaggerUrlFromCLI)}`);
+    logger.warn(
+      `Invalid swagger-url provided via CLI: ${sanitizeForLog(
+        swaggerUrlFromCLI
+      )}`
+    );
   }
   if (isValidUrl) {
     process.env.SWAGGER_URL_FROM_CLI = swaggerUrlFromCLI;
@@ -41,29 +45,31 @@ if (swaggerUrlFromCLI) {
 
 // Import tool definitions and handlers
 import {
-  toolDefinitions,
-  handleGetSwaggerDefinition,
-  handleListEndpoints,
-  handleListEndpointModels,
-  handleGenerateModelCode,
   handleGenerateEndpointToolCode,
-  handleVersion
-} from "./tools/index.js";
+  handleGenerateModelCode,
+  handleGetSwaggerDefinition,
+  handleListApis,
+  handleListEndpointModels,
+  handleListEndpoints,
+  handleVersion,
+  toolDefinitions,
+} from './tools/index.js';
 
 // Import prompt definitions and handlers
-import { promptDefinitions, promptHandlers } from "./prompts/index.js";
+import { promptDefinitions, promptHandlers } from './prompts/index.js';
 
 // Create MCP server
 const server = new Server(
   {
     name: 'Swagger MCP Server',
-    description: 'A server that helps you build a MCP wrapper around your Swagger API',
+    description:
+      'A server that helps you build a MCP wrapper around your Swagger API',
     version: '1.0.0',
   },
   {
     capabilities: {
       tools: {},
-      prompts: {}
+      prompts: {},
     },
   }
 );
@@ -74,7 +80,7 @@ const server = new Server(
  */
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   return {
-    tools: toolDefinitions
+    tools: toolDefinitions,
   };
 });
 
@@ -84,7 +90,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
  */
 server.setRequestHandler(ListPromptsRequestSchema, async () => {
   return {
-    prompts: promptDefinitions
+    prompts: promptDefinitions,
   };
 });
 
@@ -106,8 +112,8 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
       return {
         error: {
           code: -32601,
-          message: `Unknown prompt: ${promptName}`
-        }
+          message: `Unknown prompt: ${promptName}`,
+        },
       };
     }
 
@@ -117,8 +123,8 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
       return {
         error: {
           code: -32602,
-          message: `Invalid arguments: ${validationResult.error.message}`
-        }
+          message: `Invalid arguments: ${validationResult.error.message}`,
+        },
       };
     }
 
@@ -138,36 +144,43 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   try {
     logger.info(`Tool call received: ${request.params.name}`);
-    logger.info(`Tool arguments: ${JSON.stringify(request.params.arguments || {})}`);
+    logger.info(
+      `Tool arguments: ${JSON.stringify(request.params.arguments || {})}`
+    );
 
     const name = request.params.name;
     const input = request.params.arguments;
 
     switch (name) {
-      case "getSwaggerDefinition":
+      case 'listApis':
+        return await handleListApis(input);
+
+      case 'getSwaggerDefinition':
         return await handleGetSwaggerDefinition(input);
 
-      case "listEndpoints":
+      case 'listEndpoints':
         return await handleListEndpoints(input);
 
-      case "listEndpointModels":
+      case 'listEndpointModels':
         return await handleListEndpointModels(input);
 
-      case "generateModelCode":
+      case 'generateModelCode':
         return await handleGenerateModelCode(input);
 
-      case "generateEndpointToolCode":
+      case 'generateEndpointToolCode':
         return await handleGenerateEndpointToolCode(input);
 
-      case "version":
+      case 'version':
         return await handleVersion(input);
 
       default:
         return {
-          content: [{
-            type: "text",
-            text: `Unknown tool: ${name}`
-          }]
+          content: [
+            {
+              type: 'text',
+              text: `Unknown tool: ${name}`,
+            },
+          ],
         };
     }
   } catch (error: any) {
@@ -187,6 +200,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  logger.error("Server error:", error);
+  logger.error('Server error:', error);
   process.exit(1);
 });

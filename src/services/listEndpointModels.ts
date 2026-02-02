@@ -17,34 +17,44 @@ export interface ListEndpointModelsParams {
   path: string;
   method: string;
   swaggerFilePath?: string; // Optional path to the Swagger file
+  apiName?: string; // Optional API name from apis.yaml
 }
 
 /**
  * Lists all models used by a specific endpoint from the Swagger definition
- * Priority: CLI --swagger-url > swaggerFilePath parameter
- * @param params Object containing path, method of the endpoint, and optional swaggerFilePath
+ * Priority: apiName > CLI --swagger-url > swaggerFilePath parameter
+ * @param params Object containing path, method of the endpoint, and optional swaggerFilePath or apiName
  * @returns Array of models used by the endpoint
  */
-async function listEndpointModels(params: ListEndpointModelsParams): Promise<Model[]> {
+async function listEndpointModels(
+  params: ListEndpointModelsParams
+): Promise<Model[]> {
   try {
-    const { path: endpointPath, method, swaggerFilePath } = params;
+    const { path: endpointPath, method, swaggerFilePath, apiName } = params;
 
-    // Load Swagger definition (checks CLI arg, then swaggerFilePath, then env var)
+    // Load Swagger definition (checks apiName, then CLI arg, then swaggerFilePath)
     logger.info(`Loading Swagger definition`);
-    const swaggerDefinition = await loadSwaggerDefinition(swaggerFilePath);
+    const swaggerDefinition = await loadSwaggerDefinition(
+      swaggerFilePath,
+      apiName
+    );
 
     // Check if the endpoint exists
     const paths = swaggerDefinition.paths || {};
     const pathItem = paths[endpointPath];
 
     if (!pathItem) {
-      throw new Error(`Endpoint path '${endpointPath}' not found in Swagger definition`);
+      throw new Error(
+        `Endpoint path '${endpointPath}' not found in Swagger definition`
+      );
     }
 
     const operation = pathItem[method.toLowerCase()];
 
     if (!operation) {
-      throw new Error(`Method '${method}' not found for endpoint path '${endpointPath}'`);
+      throw new Error(
+        `Method '${method}' not found for endpoint path '${endpointPath}'`
+      );
     }
 
     // Extract models
@@ -59,7 +69,12 @@ async function listEndpointModels(params: ListEndpointModelsParams): Promise<Mod
         const mediaTypeObj = content[mediaType];
 
         if (mediaTypeObj.schema) {
-          extractReferencedModels(mediaTypeObj.schema, models, processedRefs, swaggerDefinition);
+          extractReferencedModels(
+            mediaTypeObj.schema,
+            models,
+            processedRefs,
+            swaggerDefinition
+          );
         }
       }
     }
@@ -68,7 +83,12 @@ async function listEndpointModels(params: ListEndpointModelsParams): Promise<Mod
     if (operation.parameters) {
       for (const parameter of operation.parameters) {
         if (parameter.schema) {
-          extractReferencedModels(parameter.schema, models, processedRefs, swaggerDefinition);
+          extractReferencedModels(
+            parameter.schema,
+            models,
+            processedRefs,
+            swaggerDefinition
+          );
         }
       }
     }
@@ -83,7 +103,12 @@ async function listEndpointModels(params: ListEndpointModelsParams): Promise<Mod
           const mediaTypeObj = content[mediaType];
 
           if (mediaTypeObj.schema) {
-            extractReferencedModels(mediaTypeObj.schema, models, processedRefs, swaggerDefinition);
+            extractReferencedModels(
+              mediaTypeObj.schema,
+              models,
+              processedRefs,
+              swaggerDefinition
+            );
           }
         }
       }
@@ -121,33 +146,53 @@ function extractReferencedModels(
     // Add model to the list
     models.push({
       name: modelName,
-      schema: resolveReference(ref, swaggerDefinition)
+      schema: resolveReference(ref, swaggerDefinition),
     });
 
     // Process the referenced schema to find nested references
     const referencedSchema = resolveReference(ref, swaggerDefinition);
     if (referencedSchema) {
-      extractReferencedModels(referencedSchema, models, processedRefs, swaggerDefinition);
+      extractReferencedModels(
+        referencedSchema,
+        models,
+        processedRefs,
+        swaggerDefinition
+      );
     }
   }
 
   // Handle arrays
   if (schema.type === 'array' && schema.items) {
-    extractReferencedModels(schema.items, models, processedRefs, swaggerDefinition);
+    extractReferencedModels(
+      schema.items,
+      models,
+      processedRefs,
+      swaggerDefinition
+    );
   }
 
   // Handle objects with properties
   if (schema.properties) {
     for (const propName in schema.properties) {
-      extractReferencedModels(schema.properties[propName], models, processedRefs, swaggerDefinition);
+      extractReferencedModels(
+        schema.properties[propName],
+        models,
+        processedRefs,
+        swaggerDefinition
+      );
     }
   }
 
   // Handle allOf, anyOf, oneOf
-  ['allOf', 'anyOf', 'oneOf'].forEach(key => {
+  ['allOf', 'anyOf', 'oneOf'].forEach((key) => {
     if (Array.isArray(schema[key])) {
       schema[key].forEach((subSchema: any) => {
-        extractReferencedModels(subSchema, models, processedRefs, swaggerDefinition);
+        extractReferencedModels(
+          subSchema,
+          models,
+          processedRefs,
+          swaggerDefinition
+        );
       });
     }
   });
@@ -174,4 +219,4 @@ function resolveReference(ref: string, swaggerDefinition: any): any {
   return current;
 }
 
-export default listEndpointModels; 
+export default listEndpointModels;

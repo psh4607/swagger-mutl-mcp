@@ -1,0 +1,13 @@
+node_modules
+build
+.git
+.gitignore
+*.md
+!README.md
+.env
+.env.*
+swagger-cache
+.swagger-mcp
+tests
+*.test.ts
+*.spec.ts

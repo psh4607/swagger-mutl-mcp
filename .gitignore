@@ -42,6 +42,12 @@ ReferenceFiles/
 
 .swagger-mcp
 
+# API configuration (contains sensitive URLs - use apis.yaml.example as template)
+apis.yaml
+
+# Swagger cache directory
+swagger-cache/
+
 # Test generated files
 tests/generated/
 

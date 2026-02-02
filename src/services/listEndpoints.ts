@@ -18,14 +18,20 @@ export interface Endpoint {
 
 /**
  * Lists all endpoints from the Swagger definition
- * Priority: CLI --swagger-url > swaggerFilePath parameter
- * @param params Optional object containing the path to the Swagger file
+ * Priority: apiName > CLI --swagger-url > swaggerFilePath parameter
+ * @param params Optional object containing apiName or path to the Swagger file
  * @returns Array of endpoints with their HTTP methods and descriptions
  */
-async function listEndpoints(params?: { swaggerFilePath?: string }): Promise<Endpoint[]> {
+async function listEndpoints(params?: {
+  swaggerFilePath?: string;
+  apiName?: string;
+}): Promise<Endpoint[]> {
   try {
-    // Load Swagger definition (checks CLI arg, then swaggerFilePath, then env var)
-    const swaggerJson = await loadSwaggerDefinition(params?.swaggerFilePath);
+    // Load Swagger definition (checks apiName, then CLI arg, then swaggerFilePath)
+    const swaggerJson = await loadSwaggerDefinition(
+      params?.swaggerFilePath,
+      params?.apiName
+    );
 
     // Check if it's OpenAPI or Swagger
     const isOpenApi = !!swaggerJson.openapi;
@@ -38,7 +44,11 @@ async function listEndpoints(params?: { swaggerFilePath?: string }): Promise<End
       const pathItem = paths[path];
 
       for (const method in pathItem) {
-        if (['get', 'post', 'put', 'delete', 'patch', 'options', 'head'].includes(method)) {
+        if (
+          ['get', 'post', 'put', 'delete', 'patch', 'options', 'head'].includes(
+            method
+          )
+        ) {
           const operation = pathItem[method];
 
           endpoints.push({
@@ -47,7 +57,7 @@ async function listEndpoints(params?: { swaggerFilePath?: string }): Promise<End
             summary: operation.summary,
             description: operation.description,
             operationId: operation.operationId,
-            tags: operation.tags
+            tags: operation.tags,
           });
         }
       }
@@ -60,4 +70,4 @@ async function listEndpoints(params?: { swaggerFilePath?: string }): Promise<End
   }
 }
 
-export default listEndpoints; 
+export default listEndpoints;

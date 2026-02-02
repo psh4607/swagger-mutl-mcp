@@ -10,32 +10,44 @@ import { loadSwaggerDefinition } from '../utils/swaggerLoader.js';
 export interface GenerateModelCodeParams {
   modelName: string;
   swaggerFilePath?: string; // Optional path to the Swagger file
+  apiName?: string; // Optional API name from apis.yaml
 }
 
 /**
  * Generates TypeScript code for a model from the Swagger definition
- * Priority: CLI --swagger-url > swaggerFilePath parameter
- * @param params Object containing the model name and optional swaggerFilePath
+ * Priority: apiName > CLI --swagger-url > swaggerFilePath parameter
+ * @param params Object containing the model name and optional swaggerFilePath or apiName
  * @returns TypeScript code for the model
  */
-async function generateModelCode(params: GenerateModelCodeParams): Promise<string> {
+async function generateModelCode(
+  params: GenerateModelCodeParams
+): Promise<string> {
   try {
-    const { modelName, swaggerFilePath } = params;
+    const { modelName, swaggerFilePath, apiName } = params;
 
-    // Load Swagger definition (checks CLI arg, then swaggerFilePath, then env var)
+    // Load Swagger definition (checks apiName, then CLI arg, then swaggerFilePath)
     logger.info(`Loading Swagger definition`);
-    const swaggerDefinition = await loadSwaggerDefinition(swaggerFilePath);
+    const swaggerDefinition = await loadSwaggerDefinition(
+      swaggerFilePath,
+      apiName
+    );
 
     // Find the model schema
     let modelSchema = null;
 
     // Check if it's OpenAPI 3.0.x
-    if (swaggerDefinition.openapi && swaggerDefinition.openapi.startsWith('3.')) {
+    if (
+      swaggerDefinition.openapi &&
+      swaggerDefinition.openapi.startsWith('3.')
+    ) {
       const schemas = swaggerDefinition.components?.schemas || {};
       modelSchema = schemas[modelName];
     }
     // Check if it's Swagger 2.0
-    else if (swaggerDefinition.swagger && swaggerDefinition.swagger.startsWith('2.')) {
+    else if (
+      swaggerDefinition.swagger &&
+      swaggerDefinition.swagger.startsWith('2.')
+    ) {
       const definitions = swaggerDefinition.definitions || {};
       modelSchema = definitions[modelName];
     }
@@ -45,7 +57,11 @@ async function generateModelCode(params: GenerateModelCodeParams): Promise<strin
     }
 
     // Generate TypeScript code
-    const typeScriptCode = generateTypeScriptInterface(modelName, modelSchema, swaggerDefinition);
+    const typeScriptCode = generateTypeScriptInterface(
+      modelName,
+      modelSchema,
+      swaggerDefinition
+    );
 
     return typeScriptCode;
   } catch (error: any) {
@@ -93,12 +109,15 @@ function generateTypeScriptInterface(
       const optionalMarker = isRequired ? '' : '?';
 
       // Add property with type
-      result += `${indent}  ${propName}${optionalMarker}: ${getTypeScriptType(property, swaggerDefinition)};\n`;
+      result += `${indent}  ${propName}${optionalMarker}: ${getTypeScriptType(
+        property,
+        swaggerDefinition
+      )};\n`;
     }
   }
 
   // Handle allOf, anyOf, oneOf
-  ['allOf', 'anyOf', 'oneOf'].forEach(key => {
+  ['allOf', 'anyOf', 'oneOf'].forEach((key) => {
     if (Array.isArray(schema[key])) {
       // For allOf, we extend interfaces
       if (key === 'allOf') {
@@ -107,7 +126,9 @@ function generateTypeScriptInterface(
             const refModelName = getRefModelName(subSchema.$ref);
             result = result.replace(
               `export interface ${formatInterfaceName(modelName)} {`,
-              `export interface ${formatInterfaceName(modelName)} extends ${formatInterfaceName(refModelName)} {`
+              `export interface ${formatInterfaceName(
+                modelName
+              )} extends ${formatInterfaceName(refModelName)} {`
             );
           } else if (subSchema.properties) {
             // Inline properties from allOf
@@ -122,11 +143,15 @@ function generateTypeScriptInterface(
               }
 
               // Determine if property is required
-              const isRequired = subSchema.required && subSchema.required.includes(propName);
+              const isRequired =
+                subSchema.required && subSchema.required.includes(propName);
               const optionalMarker = isRequired ? '' : '?';
 
               // Add property with type
-              result += `${indent}  ${propName}${optionalMarker}: ${getTypeScriptType(property, swaggerDefinition)};\n`;
+              result += `${indent}  ${propName}${optionalMarker}: ${getTypeScriptType(
+                property,
+                swaggerDefinition
+              )};\n`;
             }
           }
         });
@@ -134,14 +159,16 @@ function generateTypeScriptInterface(
       // For anyOf and oneOf, we use union types
       else {
         // This is a simplified approach - for complex schemas, a more sophisticated solution would be needed
-        const unionTypes = schema[key].map((subSchema: any) => {
-          if (subSchema.$ref) {
-            const refModelName = getRefModelName(subSchema.$ref);
-            return formatInterfaceName(refModelName);
-          } else {
-            return 'any'; // Simplified for complex inline schemas
-          }
-        }).join(' | ');
+        const unionTypes = schema[key]
+          .map((subSchema: any) => {
+            if (subSchema.$ref) {
+              const refModelName = getRefModelName(subSchema.$ref);
+              return formatInterfaceName(refModelName);
+            } else {
+              return 'any'; // Simplified for complex inline schemas
+            }
+          })
+          .join(' | ');
 
         result += `${indent}  // ${key} union type\n`;
         result += `${indent}  value: ${unionTypes};\n`;
@@ -157,7 +184,11 @@ function generateTypeScriptInterface(
   if (schema.properties) {
     for (const propName in schema.properties) {
       const property = schema.properties[propName];
-      const nestedType = generateNestedTypes(property, swaggerDefinition, indentLevel);
+      const nestedType = generateNestedTypes(
+        property,
+        swaggerDefinition,
+        indentLevel
+      );
       if (nestedType) {
         nestedTypes.push(nestedType);
       }
@@ -183,13 +214,29 @@ function generateNestedTypes(
   // Handle inline object definitions
   if (schema.type === 'object' && schema.properties && !schema.$ref) {
     const typeName = 'InlineType'; // This would need a more sophisticated naming strategy in a real implementation
-    return generateTypeScriptInterface(typeName, schema, swaggerDefinition, indentLevel);
+    return generateTypeScriptInterface(
+      typeName,
+      schema,
+      swaggerDefinition,
+      indentLevel
+    );
   }
 
   // Handle inline array item definitions
-  if (schema.type === 'array' && schema.items && schema.items.type === 'object' && schema.items.properties && !schema.items.$ref) {
+  if (
+    schema.type === 'array' &&
+    schema.items &&
+    schema.items.type === 'object' &&
+    schema.items.properties &&
+    !schema.items.$ref
+  ) {
     const typeName = 'InlineArrayItem'; // This would need a more sophisticated naming strategy in a real implementation
-    return generateTypeScriptInterface(typeName, schema.items, swaggerDefinition, indentLevel);
+    return generateTypeScriptInterface(
+      typeName,
+      schema.items,
+      swaggerDefinition,
+      indentLevel
+    );
   }
 
   return null;
@@ -228,7 +275,10 @@ function getTypeScriptType(schema: any, swaggerDefinition: any): string {
     case 'object':
       if (schema.additionalProperties) {
         // For dictionaries/maps
-        return `Record<string, ${getTypeScriptType(schema.additionalProperties, swaggerDefinition)}>`;
+        return `Record<string, ${getTypeScriptType(
+          schema.additionalProperties,
+          swaggerDefinition
+        )}>`;
       }
       return 'Record<string, any>';
 
@@ -253,9 +303,10 @@ function formatInterfaceName(name: string): string {
   let formattedName = name.replace(/[^\w]/g, '');
 
   // Ensure the name starts with a capital letter
-  formattedName = formattedName.charAt(0).toUpperCase() + formattedName.slice(1);
+  formattedName =
+    formattedName.charAt(0).toUpperCase() + formattedName.slice(1);
 
   return formattedName;
 }
 
-export default generateModelCode; 
+export default generateModelCode;

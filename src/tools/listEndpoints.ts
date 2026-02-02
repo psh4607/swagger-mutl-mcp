@@ -3,23 +3,30 @@
  * Lists all endpoints from the Swagger definition
  */
 
-import logger from "../utils/logger.js";
-import swaggerService from "../services/index.js";
+import swaggerService from '../services/index.js';
+import logger from '../utils/logger.js';
 
 // Tool definition
 export const listEndpoints = {
-  name: "listEndpoints",
-  description: "Lists all endpoints from the Swagger definition including their HTTP methods and descriptions. Priority: CLI --swagger-url > swaggerFilePath parameter.",
+  name: 'listEndpoints',
+  description:
+    "Lists all endpoints from the Swagger definition including their HTTP methods and descriptions. Use 'apiName' parameter to specify which API to query (see listApis for available APIs).",
   inputSchema: {
-    type: "object",
+    type: 'object',
     properties: {
+      apiName: {
+        type: 'string',
+        description:
+          "The name of the API to query (e.g., 'oi-api', 'dalpha-api'). Use listApis tool to see available APIs.",
+      },
       swaggerFilePath: {
-        type: "string",
-        description: "Optional path to the Swagger file. Used only if --swagger-url is not provided. You can find this path in the .swagger-mcp file in the solution root with the format SWAGGER_FILEPATH=path/to/file.json."
-      }
+        type: 'string',
+        description:
+          'Optional path to the Swagger file. Used only if apiName is not provided.',
+      },
     },
-    required: []
-  }
+    required: [],
+  },
 };
 
 // Tool handler
@@ -29,21 +36,27 @@ export async function handleListEndpoints(input: any) {
 
   try {
     const endpoints = await swaggerService.listEndpoints(input);
-    logger.info(`Endpoints response: ${JSON.stringify(endpoints).substring(0, 200)}...`);
+    logger.info(
+      `Endpoints response: ${JSON.stringify(endpoints).substring(0, 200)}...`
+    );
 
     return {
-      content: [{
-        type: "text",
-        text: JSON.stringify(endpoints, null, 2)
-      }]
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(endpoints, null, 2),
+        },
+      ],
     };
   } catch (error: any) {
     logger.error(`Error in listEndpoints handler: ${error.message}`);
     return {
-      content: [{
-        type: "text",
-        text: `Error retrieving endpoints: ${error.message}`
-      }]
+      content: [
+        {
+          type: 'text',
+          text: `Error retrieving endpoints: ${error.message}`,
+        },
+      ],
     };
   }
-} 
+}

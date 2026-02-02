@@ -1,0 +1,20 @@
+services:
+  # Multi-API MCP Server
+  # apis.yaml must be provided via volume mount
+  api-docs:
+    build: .
+    container_name: swagger-mcp-multi
+    volumes:
+      - swagger-cache:/app/swagger-cache
+      # Mount your apis.yaml file here:
+      # - /path/to/your/apis.yaml:/app/apis.yaml:ro
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - LOG_LEVEL=info
+      - APIS_CONFIG_PATH=/app/apis.yaml
+
+volumes:
+  swagger-cache:
