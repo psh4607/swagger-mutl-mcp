@@ -8,10 +8,26 @@ import yaml from 'js-yaml';
 import path from 'path';
 import logger from './logger.js';
 
+export interface AuthLoginConfig {
+  url: string;
+  method?: string;           // default: 'POST'
+  contentType?: string;      // default: 'application/json'
+  body: Record<string, string>;
+  tokenPath?: string;        // default: auto-discovery
+}
+
+export interface AuthConfig {
+  login?: AuthLoginConfig;
+  token?: string;            // static token
+  headerName?: string;       // default: 'Authorization'
+  headerPrefix?: string;     // default: 'Bearer '
+}
+
 export interface ApiConfig {
   name: string;
   description?: string;
   url: string;
+  auth?: AuthConfig;         // 신규 필드
 }
 
 export interface ApisConfig {
@@ -104,4 +120,54 @@ export function getAllApis(): ApiConfig[] {
  */
 export function clearConfigCache(): void {
   cachedConfig = null;
+}
+
+/**
+ * 문자열 내 ${VAR_NAME} 패턴을 process.env 값으로 치환
+ * 미설정 환경변수는 빈 문자열로 치환 + warning 로그
+ */
+export function resolveEnvVars(value: string): string {
+  return value.replace(/\$\{([^}]+)\}/g, (_, varName) => {
+    const envValue = process.env[varName];
+    if (envValue === undefined) {
+      logger.warn(`Environment variable not set: ${varName}`);
+      return '';
+    }
+    return envValue;
+  });
+}
+
+/**
+ * 객체의 모든 문자열 값에 대해 재귀적으로 환경변수 치환
+ */
+export function resolveEnvVarsDeep<T>(obj: T): T {
+  if (typeof obj === 'string') {
+    return resolveEnvVars(obj) as T;
+  }
+  if (Array.isArray(obj)) {
+    return obj.map((item) => resolveEnvVarsDeep(item)) as T;
+  }
+  if (obj !== null && typeof obj === 'object') {
+    const result: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(obj)) {
+      result[key] = resolveEnvVarsDeep(value);
+    }
+    return result as T;
+  }
+  return obj;
+}
+
+/**
+ * API 설정을 환경변수가 치환된 상태로 반환
+ * auth 블록 내 값만 치환 (name, url, description은 치환 불필요)
+ */
+export function getResolvedApiConfig(apiName: string): ApiConfig | undefined {
+  const config = getApiConfig(apiName);
+  if (!config || !config.auth) {
+    return config;
+  }
+  return {
+    ...config,
+    auth: resolveEnvVarsDeep(config.auth),
+  };
 }
