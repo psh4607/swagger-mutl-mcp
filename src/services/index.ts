@@ -7,7 +7,8 @@ import listEndpoints from './listEndpoints.js';
 import listEndpointModels from './listEndpointModels.js';
 import generateModelCode from './generateModelCode.js';
 import generateEndpointToolCode from './generateEndpointToolCode.js';
-
+import callEndpoint from './callEndpoint.js';
+import configureApi from './configureApi.js';
 
 // Re-export all functions
 export {
@@ -15,15 +16,18 @@ export {
   listEndpoints,
   listEndpointModels,
   generateModelCode,
-  generateEndpointToolCode
+  generateEndpointToolCode,
+  callEndpoint,
+  configureApi,
 };
 
 // Default export with all services
 export default {
-  // Projects
   getSwaggerDefinition,
   listEndpoints,
   listEndpointModels,
   generateModelCode,
-  generateEndpointToolCode
+  generateEndpointToolCode,
+  callEndpoint,
+  configureApi,
 };  

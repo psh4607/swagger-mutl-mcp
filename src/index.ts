@@ -52,6 +52,8 @@ import {
   handleListEndpointModels,
   handleListEndpoints,
   handleVersion,
+  handleCallEndpoint,
+  handleConfigureApi,
   toolDefinitions,
 } from './tools/index.js';
 
@@ -172,6 +174,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
       case 'version':
         return await handleVersion(input);
+
+      case 'callEndpoint':
+        return await handleCallEndpoint(input);
+
+      case 'configureApi':
+        return await handleConfigureApi(input);
 
       default:
         return {
