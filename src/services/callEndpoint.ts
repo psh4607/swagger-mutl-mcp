@@ -91,7 +91,8 @@ async function callEndpoint(
   let authUsed = false;
   let note: string | undefined;
 
-  if (authConfig && !customHeaders?.['Authorization']) {
+  const authHeaderName = authConfig?.headerName ?? 'Authorization';
+  if (authConfig && !customHeaders?.[authHeaderName]) {
     // 캐시된 토큰 확인
     let token = getCachedToken(apiName);
 

@@ -1,6 +1,6 @@
 import logger from '../utils/logger.js';
-import { readRawConfig } from '../utils/configWriter.js';
 import {
+  readRawConfig,
   addApiConfig,
   updateApiConfig,
   removeApiConfig,
